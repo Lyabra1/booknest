@@ -1,42 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { SearchRequest, SortKey } from '../types';
+import { useDebounce } from './useDebounce';
 
 const DEBOUNCE_MS = 350;
-const INITIAL: SearchRequest = { query: '', sort: 'relevance', page: 1, attempt: 0 };
+const INITIAL: SearchRequest = { query: '', sort: 'relevance', page: 1 };
 
 export function useSearchRequest() {
   const [text, setText] = useState('');
   const [request, setRequest] = useState<SearchRequest>(INITIAL);
-  const timerRef = useRef<number | null>(null);
 
-  const cancelTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+  // Поисковый запрос меняется, только когда набор закончился (пауза 350 мс).
+  const commitQuery = useCallback((query: string) => {
+    setRequest((prev) => (prev.query === query ? prev : { ...prev, query, page: 1 }));
   }, []);
+  const debounced = useDebounce(commitQuery, DEBOUNCE_MS);
 
-  // При уходе со страницы отменяем отложенный поиск.
-  useEffect(() => cancelTimer, [cancelTimer]);
-
-  // Каждая буква отменяет прошлый таймер и ставит новый: поиск сработает, когда 350 мс никто не печатал.
   const changeText = (next: string) => {
     setText(next);
-    cancelTimer();
-    timerRef.current = window.setTimeout(() => {
-      const query = next.trim();
-      setRequest((prev) => (prev.query === query ? prev : { ...prev, query, page: 1 }));
-    }, DEBOUNCE_MS);
+    debounced.schedule(next.trim());
   };
 
   // Enter ищет сразу, не дожидаясь паузы.
   const submit = () => {
-    cancelTimer();
+    debounced.cancel();
     setRequest((prev) => ({ ...prev, query: text.trim(), page: 1 }));
   };
 
   const changeSort = (sort: SortKey) => {
-    cancelTimer();
+    debounced.cancel();
     setRequest((prev) => ({ ...prev, query: text.trim(), sort, page: 1 }));
   };
 
@@ -44,15 +35,11 @@ export function useSearchRequest() {
     setRequest((prev) => ({ ...prev, page }));
   };
 
-  const retry = () => {
-    setRequest((prev) => ({ ...prev, attempt: prev.attempt + 1 }));
-  };
-
   const reset = () => {
-    cancelTimer();
+    debounced.cancel();
     setText('');
-    setRequest((prev) => ({ ...INITIAL, attempt: prev.attempt + 1 }));
+    setRequest(INITIAL);
   };
 
-  return { text, request, changeText, submit, changeSort, changePage, retry, reset };
+  return { text, request, changeText, submit, changeSort, changePage, reset };
 }

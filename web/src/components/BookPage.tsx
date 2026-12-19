@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useBook } from '../hooks/useBook';
 import { getBookView } from '../lib/books';
 import type { WishItem } from '../types';
@@ -16,8 +15,7 @@ interface BookPageProps {
 }
 
 export function BookPage({ id, inWishlist, onBack, onToggleWish }: BookPageProps) {
-  const [attempt, setAttempt] = useState(0);
-  const state = useBook(id, attempt);
+  const state = useBook(id);
   const view = getBookView(state);
   const title = view === 'success' && state.book !== null ? state.book.title : 'Книга';
 
@@ -36,7 +34,7 @@ export function BookPage({ id, inWishlist, onBack, onToggleWish }: BookPageProps
 
       {view === 'loading' ? <Spinner /> : null}
       {view === 'error' && state.error !== null ? (
-        <ErrorBox message={state.error.message} onRetry={() => setAttempt((value) => value + 1)} />
+        <ErrorBox message={state.error.message} onRetry={state.retry} />
       ) : null}
       {view === 'notfound' ? <EmptyState>Книга не найдена.</EmptyState> : null}
       {view === 'success' && state.book !== null ? (
@@ -44,4 +42,4 @@ export function BookPage({ id, inWishlist, onBack, onToggleWish }: BookPageProps
       ) : null}
     </>
   );
-}
+}

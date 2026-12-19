@@ -5,14 +5,14 @@ import { BookPage } from './components/BookPage';
 import { FiltersPanel } from './components/FiltersPanel';
 import { SearchResults } from './components/SearchResults';
 import { WishlistPanel } from './components/WishlistPanel';
-import { useBookSearch } from './hooks/useBookSearch';
+import { useBooks } from './hooks/useBooks';
 import { useSearchRequest } from './hooks/useSearchRequest';
 import { useWishlist } from './hooks/useWishlist';
 import { isWished } from './lib/books';
 
 export function App() {
   const filters = useSearchRequest();
-  const search = useBookSearch(filters.request);
+  const search = useBooks(filters.request);
   const wishlist = useWishlist();
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -38,7 +38,7 @@ export function App() {
             onToggleWish={wishlist.toggle}
             onOpen={setOpenId}
             onPageChange={filters.changePage}
-            onRetry={filters.retry}
+            onRetry={search.retry}
           />
           <WishlistPanel items={wishlist.items} onToggle={wishlist.toggle} />
         </main>
@@ -55,4 +55,4 @@ export function App() {
       <AppFooter />
     </>
   );
-}
+}
