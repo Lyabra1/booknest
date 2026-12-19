@@ -1,109 +1,85 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.dependencies import get_book_repository
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.pagination import get_pagination
+from app.core.pagination import Page, PaginationParams, paginate
 from app.repositories.books import BookRepository
-from app.schemas.books import BookCreate, BookRead, BookUpdate
+from app.schemas.books import BookCreate, BookRead, BookSort, BookUpdate
 
 router = APIRouter(prefix="/books", tags=["Books"])
 
 
-@router.get("/", response_model=list[BookRead])
-def get_books(
-    pagination: dict = Depends(get_pagination),
-    search: str | None = Query(default=None, min_length=1),
-    author_id: int | None = Query(default=None, gt=0),
-    year: int | None = Query(default=None, ge=0, le=2100),
-    sort_by: str = Query(default="title", pattern="^(title|year|rating)$"),
-    order: str = Query(default="asc", pattern="^(asc|desc)$"),
-    repository: BookRepository = Depends(get_book_repository),
-):
-    books = repository.get_all()
-
-    if search:
-        search = search.casefold()
-        books = [
-            book for book in books
-            if search in book["title"].casefold()
-        ]
-
-    if author_id is not None:
-        books = [
-            book for book in books
-            if book["author_id"] == author_id
-        ]
-
-    if year is not None:
-        books = [
-            book for book in books
-            if book["year"] == year
-        ]
-
-    books.sort(
-        key=lambda book: (
-            book[sort_by] is None,
-            book[sort_by] if book[sort_by] is not None else 0
-        ),
-        reverse=(order == "desc"),
-    )
-
-    start = pagination["offset"]
-    end = start + pagination["limit"]
-
-    return books[start:end]
+@router.get("", response_model=Page[BookRead], status_code=status.HTTP_200_OK, summary="Получить список книг", description="Фильтрация по тексту, жанру и доступности; пагинация и сортировка.")
+def list_books(
+    pagination: Annotated[PaginationParams, Depends()],
+    repo: Annotated[BookRepository, Depends(get_book_repository)],
+    q: str | None = Query(default=None, min_length=1, description="Поиск по названию и ISBN"),
+    genre: str | None = Query(default=None, min_length=1),
+    available_only: bool = False,
+    sort: BookSort = "title",
+) -> Page[BookRead]:
+    items = repo.list()
+    if q:
+        needle = q.casefold()
+        items = [item for item in items if needle in item["title"].casefold() or needle in item["isbn"].casefold()]
+    if genre:
+        items = [item for item in items if item["genre"].casefold() == genre.casefold()]
+    if available_only:
+        items = [item for item in items if item["available"]]
+    items.sort(key=lambda item: item[sort].casefold() if isinstance(item[sort], str) else item[sort])
+    return paginate(items, pagination)
 
 
-@router.get("/{book_id}", response_model=BookRead)
+@router.get("/{book_id}", response_model=BookRead, status_code=status.HTTP_200_OK, summary="Получить книгу по ID", responses={404: {"description": "Книга не найдена"}})
 def get_book(
     book_id: int,
-    repository: BookRepository = Depends(get_book_repository),
-):
+    repo: Annotated[BookRepository, Depends(get_book_repository)],
+) -> dict:
     try:
-        return repository.get_by_id(book_id)
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        return repo.get(book_id)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post(
-    "/",
-    response_model=BookRead,
-    status_code=status.HTTP_201_CREATED,
-)
+@router.post("", response_model=BookRead, status_code=status.HTTP_201_CREATED, summary="Создать книгу", responses={404: {"description": "Автор не найден"}, 409: {"description": "ISBN уже используется"}, 422: {"description": "Ошибка валидации"}})
 def create_book(
     data: BookCreate,
-    repository: BookRepository = Depends(get_book_repository),
-):
+    repo: Annotated[BookRepository, Depends(get_book_repository)],
+) -> dict:
     try:
-        return repository.create(data)
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error))
-    except ConflictError as error:
-        raise HTTPException(status_code=409, detail=str(error))
+        return repo.create(data)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.put("/{book_id}", response_model=BookRead)
+@router.patch("/{book_id}", response_model=BookRead, status_code=status.HTTP_200_OK, summary="Частично обновить книгу", responses={404: {"description": "Книга или автор не найдены"}, 409: {"description": "ISBN уже используется"}, 422: {"description": "Ошибка валидации"}})
 def update_book(
     book_id: int,
     data: BookUpdate,
-    repository: BookRepository = Depends(get_book_repository),
-):
+    repo: Annotated[BookRepository, Depends(get_book_repository)],
+) -> dict:
+    changes = data.model_dump(exclude_unset=True)
+    if not changes or any(value is None for value in changes.values()):
+        raise HTTPException(status_code=422, detail="Передайте непустые значения для обновления")
     try:
-        return repository.update(book_id, data)
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error))
-    except ConflictError as error:
-        raise HTTPException(status_code=409, detail=str(error))
+        return repo.update(book_id, changes)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.delete("/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{book_id}", response_model=None, status_code=status.HTTP_204_NO_CONTENT, summary="Удалить книгу", responses={404: {"description": "Книга не найдена"}})
 def delete_book(
     book_id: int,
-    repository: BookRepository = Depends(get_book_repository),
-):
+    repo: Annotated[BookRepository, Depends(get_book_repository)],
+) -> Response:
     try:
-        repository.delete(book_id)
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error))
-
+        repo.delete(book_id)
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)

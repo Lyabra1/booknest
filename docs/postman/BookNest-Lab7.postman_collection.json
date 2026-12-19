@@ -1,0 +1,187 @@
+{
+  "info": {
+    "_postman_id": "d91d91b8-0e8a-4b6e-a83e-7d74d4ac9e31",
+    "name": "BookNest API — Lab 7",
+    "description": "Проверка CRUD книг и авторов, фильтрации, пагинации и HTTP-кодов ЛР7.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "authorId",
+      "value": "1"
+    },
+    {
+      "key": "bookId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Create author (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('authorId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Александр Пушкин\",\n  \"birth_year\": 1799\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/authors"
+      }
+    },
+    {
+      "name": "List authors (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/authors?page=1&size=10"
+      }
+    },
+    {
+      "name": "Create book (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('bookId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Евгений Онегин\",\n  \"author_id\": {{authorId}},\n  \"year\": 1833,\n  \"isbn\": \"978-0-306-40615-7\",\n  \"genre\": \"Роман\",\n  \"available\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/books"
+      }
+    },
+    {
+      "name": "Duplicate ISBN (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Другая книга\",\n  \"author_id\": {{authorId}},\n  \"year\": 2000,\n  \"isbn\": \"978-0-306-40615-7\",\n  \"genre\": \"Роман\",\n  \"available\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/books"
+      }
+    },
+    {
+      "name": "Invalid year (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Некорректная книга\",\n  \"author_id\": {{authorId}},\n  \"year\": \"давно\",\n  \"isbn\": \"978-0-14-032872-1\",\n  \"genre\": \"Роман\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/books"
+      }
+    },
+    {
+      "name": "List books with filters and pagination (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/books?q=Евгений&genre=Роман&available_only=true&page=1&size=10&sort=year&order=desc"
+      }
+    },
+    {
+      "name": "Get book (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/books/{{bookId}}"
+      }
+    },
+    {
+      "name": "Partial update book (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"available\": false\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/books/{{bookId}}"
+      }
+    },
+    {
+      "name": "Books by author (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/authors/{{authorId}}/books?page=1&size=10"
+      }
+    },
+    {
+      "name": "Delete book (204, empty body)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/books/{{bookId}}"
+      }
+    },
+    {
+      "name": "Get missing book (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/books/999999"
+      }
+    },
+    {
+      "name": "Delete author (204)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/authors/{{authorId}}"
+      }
+    }
+  ]
+}

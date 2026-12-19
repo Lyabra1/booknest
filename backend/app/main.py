@@ -1,53 +1,40 @@
 import logging
 import time
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
+from starlette.responses import Response
 
+from app.config import API_PREFIX, APP_TITLE, APP_VERSION
 from app.routers import authors, books
+from app.schemas.health import HealthRead
 
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
-)
-
-logger = logging.getLogger("booknest")
-
-app = FastAPI(
-    title="BookNest API",
-    description="REST API для управления книгами и авторами.",
-    version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
+logging.basicConfig(level=logging.INFO)
+app = FastAPI(title=APP_TITLE, version=APP_VERSION)
 
 
 @app.middleware("http")
-async def log_requests(request: Request, call_next):
-    start_time = time.perf_counter()
-
+async def log_requests(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    started = time.perf_counter()
     response = await call_next(request)
-
-    duration = (time.perf_counter() - start_time) * 1000
-
-    logger.info(
-        "%s %s | %s | %.2f ms",
+    elapsed = (time.perf_counter() - started) * 1000
+    logging.getLogger("booknest").info(
+        "%s %s %s %.2fms",
         request.method,
         request.url.path,
         response.status_code,
-        duration,
+        elapsed,
     )
-
+    response.headers["X-Process-Time-ms"] = f"{elapsed:.2f}"
     return response
 
 
-app.include_router(authors.router, prefix="/api")
-app.include_router(books.router, prefix="/api")
+app.include_router(books.router, prefix=API_PREFIX)
+app.include_router(authors.router, prefix=API_PREFIX)
 
 
-@app.get("/", tags=["General"], summary="Информация об API")
-def root():
-    return {
-        "message": "Welcome to BookNest API",
-        "docs": "/docs",
-    }
+@app.get("/health", response_model=HealthRead, status_code=status.HTTP_200_OK, tags=["Service"])
+def health() -> dict[str, str]:
+    return {"status": "ok"}

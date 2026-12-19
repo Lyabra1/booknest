@@ -1,66 +1,52 @@
+from __future__ import annotations
+
 from app.core.exceptions import ConflictError, NotFoundError
 from app.repositories.authors import AuthorRepository
-from app.schemas.books import BookCreate, BookUpdate
+from app.schemas.books import BookCreate
 
 
 class BookRepository:
-    def __init__(self, authors: AuthorRepository):
-        self._books: dict[int, dict] = {}
+    def __init__(self, authors: AuthorRepository) -> None:
+        self._items: dict[int, dict] = {}
         self._next_id = 1
         self._authors = authors
 
-    def get_all(self) -> list[dict]:
-        return list(self._books.values())
+    def list(self) -> list[dict]:
+        return list(self._items.values())
 
-    def get_by_id(self, book_id: int) -> dict:
-        book = self._books.get(book_id)
-        if book is None:
+    def get(self, book_id: int) -> dict:
+        item = self._items.get(book_id)
+        if item is None:
             raise NotFoundError("Книга не найдена")
-        return book
+        return item
+
+    def _validate(self, data: dict, exclude_id: int | None = None) -> None:
+        self._authors.get(data["author_id"])
+        if any(
+            item["id"] != exclude_id and item["isbn"] == data["isbn"]
+            for item in self._items.values()
+        ):
+            raise ConflictError("Книга с таким ISBN уже существует")
 
     def create(self, data: BookCreate) -> dict:
-        self._authors.get_by_id(data.author_id)
-
-        if any(
-            book["title"].casefold() == data.title.casefold()
-            and book["author_id"] == data.author_id
-            for book in self._books.values()
-        ):
-            raise ConflictError("Такая книга этого автора уже существует")
-
-        book = {
-            "id": self._next_id,
-            **data.model_dump()
-        }
-        self._books[self._next_id] = book
+        values = data.model_dump()
+        self._validate(values)
+        item = {"id": self._next_id, **values}
+        self._items[self._next_id] = item
         self._next_id += 1
-        return book
+        return item
 
-    def update(self, book_id: int, data: BookUpdate) -> dict:
-        self.get_by_id(book_id)
-        self._authors.get_by_id(data.author_id)
-
-        if any(
-            item["id"] != book_id
-            and item["title"].casefold() == data.title.casefold()
-            and item["author_id"] == data.author_id
-            for item in self._books.values()
-        ):
-            raise ConflictError("Такая книга этого автора уже существует")
-
-        book = {
-            "id": book_id,
-            **data.model_dump()
-        }
-        self._books[book_id] = book
-        return book
+    def update(self, book_id: int, changes: dict) -> dict:
+        current = self.get(book_id)
+        values = {**current, **changes}
+        self._validate(values, exclude_id=book_id)
+        current.update(changes)
+        return current
 
     def delete(self, book_id: int) -> None:
-        self.get_by_id(book_id)
-        del self._books[book_id]
+        self.get(book_id)
+        del self._items[book_id]
 
-    def has_author(self, author_id: int) -> bool:
-        return any(
-            book["author_id"] == author_id
-            for book in self._books.values()
-        )
+    def by_author(self, author_id: int) -> list[dict]:
+        self._authors.get(author_id)
+        return [item for item in self._items.values() if item["author_id"] == author_id]

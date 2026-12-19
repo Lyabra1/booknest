@@ -1,32 +1,32 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class AuthorCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: str = Field(min_length=2, max_length=100, examples=["Александр Пушкин"])
 
     @field_validator("name")
     @classmethod
-    def validate_name(cls, value: str) -> str:
-        value = value.strip()
+    def normalize_name(cls, value: str) -> str:
+        value = " ".join(value.split())
         if not value:
             raise ValueError("Имя автора не может быть пустым")
         return value
 
 
 class AuthorUpdate(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: str | None = Field(default=None, min_length=2, max_length=100)
 
     @field_validator("name")
     @classmethod
-    def validate_name(cls, value: str) -> str:
-        value = value.strip()
+    def normalize_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = " ".join(value.split())
         if not value:
             raise ValueError("Имя автора не может быть пустым")
         return value
 
 
 class AuthorRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     name: str

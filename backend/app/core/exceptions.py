@@ -1,6 +1,6 @@
 class NotFoundError(Exception):
-    pass
+    """Requested resource does not exist."""
 
 
 class ConflictError(Exception):
-    pass
+    """Resource conflicts with an existing record or invariant."""
