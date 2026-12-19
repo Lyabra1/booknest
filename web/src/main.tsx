@@ -7,9 +7,15 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/react.css';
 import { App } from './App';
+import { AuthProvider } from './context/AuthProvider';
+import { ThemeProvider } from './context/ThemeProvider';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ThemeProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ThemeProvider>
   </StrictMode>,
-);
+);

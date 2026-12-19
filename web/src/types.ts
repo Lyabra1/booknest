@@ -37,12 +37,11 @@ export interface ErrorInfo {
   message: string;
 }
 
-// Параметры запроса поиска. attempt увеличивается при «Повторить»: запрос тот же, но он новый.
+// Параметры запроса поиска.
 export interface SearchRequest {
   query: string;
   sort: SortKey;
   page: number;
-  attempt: number;
 }
 
 export interface SearchState {
@@ -56,6 +55,13 @@ export interface BookState {
   book: BookDetails | null;
   loading: boolean;
   error: ErrorInfo | null;
+}
+
+// ---------- тема и текущий пользователь (для Context) ----------
+export type Theme = 'light' | 'dark';
+
+export interface User {
+  name: string;
 }
 
 // ---------- сырые ответы Open Library (поля unknown: проверяем в lib/books.ts) ----------
@@ -89,4 +95,4 @@ export interface RatingsResponse {
 
 export interface AuthorResponse {
   name?: unknown;
-}
+}

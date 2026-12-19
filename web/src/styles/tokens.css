@@ -52,9 +52,11 @@
   --motion: 150ms;
 }
 
-/* тёмная тема: переопределяю только токены, компоненты не трогаю */
+/* тёмная тема: переопределяю только токены, компоненты не трогаю.
+   Включается системной настройкой (если пользователь явно не выбрал светлую)
+   или явным выбором: ThemeProvider ставит data-theme на <html> */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #0f1216;
     --surface: #171c22;
     --ink: #e7ebf1;
@@ -69,9 +71,23 @@
   }
 }
 
+:root[data-theme="dark"] {
+  --paper: #0f1216;
+  --surface: #171c22;
+  --ink: #e7ebf1;
+  --muted: #939ead;
+  --line: #2c343e;
+  --accent: #7fb0ee;
+  --accent-hover: #a3c6f4;
+  --accent-ink: #0f1216;
+  --danger: #f2b8b5;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.4);
+  --shadow-hover: 0 2px 4px rgb(0 0 0 / 0.6), 0 6px 16px rgb(0 0 0 / 0.5);
+}
+
 /* пользователь просит меньше анимации: обнуляем длительность */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion: 0ms;
   }
-}
+}
