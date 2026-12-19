@@ -321,3 +321,26 @@ figcaption {
 [hidden] {
   display: none;
 }
+/* Поля формы с серверными и клиентскими ошибками */
+.form input[aria-invalid="true"],
+.form select[aria-invalid="true"],
+.form textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.form [role="alert"] {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+
+.loan-list {
+  display: grid;
+  gap: var(--sp-3);
+  padding: 0;
+  list-style: none;
+}
+
+.loan-list > li {
+  display: grid;
+  gap: var(--sp-1);
+}
