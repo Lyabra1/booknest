@@ -1,6 +1,17 @@
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+ISBN_PATTERN = re.compile(r"^(?:\d{9}[\dX]|\d{13})$")
+
+
+def normalize_isbn(value: str) -> str:
+    """ISBN хранится без дефисов и пробелов: так одну и ту же книгу не записать дважды в разном написании."""
+    cleaned = value.replace("-", "").replace(" ", "").upper()
+    if not ISBN_PATTERN.fullmatch(cleaned):
+        raise ValueError("ISBN: 10 или 13 цифр (дефисы допускаются, у ISBN-10 последним может быть X)")
+    return cleaned
 
 
 class BookFields(BaseModel):
@@ -9,7 +20,13 @@ class BookFields(BaseModel):
     year: int = Field(ge=1450, le=2100, examples=[1833])
     isbn: str = Field(min_length=10, max_length=17, examples=["978-0-306-40615-7"])
     genre: str = Field(min_length=2, max_length=60, examples=["Роман"])
-    available: bool = True
+    available: bool = True  # False означает «снята с выдачи»; свободные экземпляры считаются по выдачам
+    copies_total: int = Field(default=1, ge=1, le=1000, description="Сколько экземпляров в библиотеке")
+
+    @field_validator("isbn")
+    @classmethod
+    def clean_isbn(cls, value: str) -> str:
+        return normalize_isbn(value)
 
     @field_validator("title", "genre")
     @classmethod
@@ -31,6 +48,12 @@ class BookUpdate(BaseModel):
     isbn: str | None = Field(default=None, min_length=10, max_length=17)
     genre: str | None = Field(default=None, min_length=2, max_length=60)
     available: bool | None = None
+    copies_total: int | None = Field(default=None, ge=1, le=1000)
+
+    @field_validator("isbn")
+    @classmethod
+    def clean_optional_isbn(cls, value: str | None) -> str | None:
+        return None if value is None else normalize_isbn(value)
 
     @field_validator("title", "genre")
     @classmethod
@@ -51,6 +74,7 @@ class BookRead(BaseModel):
     isbn: str
     genre: str
     available: bool
+    copies_total: int
 
 
 BookSort = Literal["title", "year", "genre"]

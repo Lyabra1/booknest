@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BookNest API",
-    "version": "1.0.0"
+    "version": "2.0.0"
   },
   "paths": {
     "/api/v1/books": {
@@ -11,7 +11,7 @@
           "Books"
         ],
         "summary": "Получить список книг",
-        "description": "Фильтрация по тексту, жанру и доступности; пагинация и сортировка.",
+        "description": "Фильтрация по тексту, жанру и доступности; пагинация и сортировка выполняются в базе данных.",
         "operationId": "list_books_api_v1_books_get",
         "parameters": [
           {
@@ -282,6 +282,9 @@
           "404": {
             "description": "Книга не найдена"
           },
+          "409": {
+            "description": "У книги есть история выдач"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -381,6 +384,9 @@
               }
             }
           },
+          "409": {
+            "description": "Автор с таким именем уже существует"
+          },
           "422": {
             "description": "Ошибка валидации"
           }
@@ -472,6 +478,9 @@
           "404": {
             "description": "Автор не найден"
           },
+          "409": {
+            "description": "Автор с таким именем уже существует"
+          },
           "422": {
             "description": "Ошибка валидации"
           }
@@ -500,6 +509,9 @@
           },
           "404": {
             "description": "Автор не найден"
+          },
+          "409": {
+            "description": "У книг автора есть история выдач"
           },
           "422": {
             "description": "Validation Error",
@@ -582,6 +594,47 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/loans": {
+      "post": {
+        "tags": [
+          "Loans"
+        ],
+        "summary": "Выдать книгу читателю",
+        "description": "Выполняется одной транзакцией: блокировка книги, проверка свободных экземпляров, запись выдачи.",
+        "operationId": "issue_loan_api_v1_loans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Книга или читатель не найдены"
+          },
+          "409": {
+            "description": "Нет свободных экземпляров, книга снята с выдачи или уже у этого читателя"
+          },
+          "422": {
+            "description": "Ошибка валидации"
           }
         }
       }
@@ -712,6 +765,14 @@
             "type": "boolean",
             "title": "Available",
             "default": true
+          },
+          "copies_total": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Copies Total",
+            "description": "Сколько экземпляров в библиотеке",
+            "default": 1
           }
         },
         "type": "object",
@@ -753,6 +814,10 @@
           "available": {
             "type": "boolean",
             "title": "Available"
+          },
+          "copies_total": {
+            "type": "integer",
+            "title": "Copies Total"
           }
         },
         "type": "object",
@@ -763,7 +828,8 @@
           "year",
           "isbn",
           "genre",
-          "available"
+          "available",
+          "copies_total"
         ],
         "title": "BookRead"
       },
@@ -843,6 +909,19 @@
               }
             ],
             "title": "Available"
+          },
+          "copies_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copies Total"
           }
         },
         "type": "object",
@@ -873,6 +952,111 @@
           "status"
         ],
         "title": "HealthRead"
+      },
+      "LoanCreate": {
+        "properties": {
+          "book_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Book Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "User Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Срок возврата; по умолчанию через 14 дней"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "book_id",
+          "user_id"
+        ],
+        "title": "LoanCreate"
+      },
+      "LoanRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "book_id": {
+            "type": "integer",
+            "title": "Book Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Issued At"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Due At"
+          },
+          "returned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "book_id",
+          "user_id",
+          "issued_at",
+          "due_at",
+          "returned_at",
+          "note"
+        ],
+        "title": "LoanRead"
       },
       "Page_AuthorRead_": {
         "properties": {

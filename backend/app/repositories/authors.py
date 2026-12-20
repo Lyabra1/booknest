@@ -1,34 +1,32 @@
-from __future__ import annotations
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from app.core.exceptions import NotFoundError
-from app.schemas.authors import AuthorCreate
+from app.models import Author, Book, Loan
 
 
 class AuthorRepository:
-    def __init__(self) -> None:
-        self._items: dict[int, dict] = {}
-        self._next_id = 1
+    """Только запросы к базе: никаких правил предметной области."""
 
-    def list(self) -> list[dict]:
-        return list(self._items.values())
+    def __init__(self, db: Session) -> None:
+        self._db = db
 
-    def get(self, author_id: int) -> dict:
-        item = self._items.get(author_id)
-        if item is None:
-            raise NotFoundError("Автор не найден")
-        return item
+    def list_page(self, offset: int, limit: int) -> tuple[list[Author], int]:
+        total = self._db.scalar(select(func.count(Author.id))) or 0
+        items = self._db.scalars(select(Author).order_by(Author.id).offset(offset).limit(limit)).all()
+        return list(items), total
 
-    def create(self, data: AuthorCreate) -> dict:
-        item = {"id": self._next_id, **data.model_dump()}
-        self._items[self._next_id] = item
-        self._next_id += 1
-        return item
+    def get(self, author_id: int) -> Author | None:
+        return self._db.get(Author, author_id)
 
-    def update(self, author_id: int, changes: dict) -> dict:
-        current = self.get(author_id)
-        current.update(changes)
-        return current
+    def add(self, author: Author) -> Author:
+        self._db.add(author)
+        self._db.flush()
+        return author
 
-    def delete(self, author_id: int) -> None:
-        self.get(author_id)
-        del self._items[author_id]
+    def delete(self, author: Author) -> None:
+        self._db.delete(author)
+        self._db.flush()
+
+    def has_loans(self, author_id: int) -> bool:
+        query = select(Loan.id).join(Book, Book.id == Loan.book_id).where(Book.author_id == author_id).limit(1)
+        return self._db.scalar(query) is not None

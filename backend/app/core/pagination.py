@@ -15,6 +15,10 @@ class PaginationParams:
         self.page = page
         self.size = size
 
+    @property
+    def offset(self) -> int:
+        return (self.page - 1) * self.size
+
 
 class Page(BaseModel, Generic[T]):
     items: list[T]
@@ -23,11 +27,5 @@ class Page(BaseModel, Generic[T]):
     size: int
 
 
-def paginate(items: list[T], params: PaginationParams) -> Page[T]:
-    start = (params.page - 1) * params.size
-    return Page[T](
-        items=items[start : start + params.size],
-        total=len(items),
-        page=params.page,
-        size=params.size,
-    )
+def make_page(items: list[T], total: int, params: PaginationParams) -> Page[T]:
+    return Page[T](items=items, total=total, page=params.page, size=params.size)
